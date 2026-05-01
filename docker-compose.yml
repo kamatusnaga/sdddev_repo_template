@@ -1,0 +1,42 @@
+services:
+  dev:
+    build:
+      context: .
+      target: dev
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - .:/app
+    env_file:
+      - .env.example
+    command: uvicorn src.app:app --host 0.0.0.0 --port 8000 --reload
+
+  test:
+    build:
+      context: .
+      target: test
+    volumes:
+      - .:/app
+    command: pytest -v --tb=short
+
+  sdd-pipeline:
+    build:
+      context: .
+      target: test
+    volumes:
+      - .:/app
+    command: >
+      bash -c "
+        echo '=== 仕様検証 ===' &&
+        python scripts/validate_specs.py &&
+        echo '=== スタブ生成 ===' &&
+        python scripts/generate_stubs.py &&
+        echo '=== テスト生成 ===' &&
+        python scripts/generate_tests.py &&
+        echo '=== 追跡性検証 ===' &&
+        python scripts/verify_traceability.py &&
+        echo '=== テスト実行 ===' &&
+        pytest -v &&
+        echo '=== SDD ダッシュボード ===' &&
+        python scripts/sdd_status.py
+      "
